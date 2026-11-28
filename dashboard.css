@@ -7923,3 +7923,6 @@ body.tip-free [data-tip-prize]{ display:none !important; }
 .awk-mia{ display:flex; align-items:center; gap:10px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
 .awk-mia label{ font-size:12px; color:var(--muted); flex:0 0 auto; }
 .awk-mia select{ flex:1 1 auto; min-height:40px; border-radius:10px; font-size:13px; }
+
+/* v296: bigger tap targets on the chart range switch and the member initial chips */
+.ch-range button{ min-height:36px; padding-left:12px; padding-right:12px; }

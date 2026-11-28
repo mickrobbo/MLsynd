@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://mlsynd-default-rtdb.firebaseio.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="dashboard.css?v=294">
+<link rel="stylesheet" href="dashboard.css?v=296">
 <link rel="stylesheet" href="casino-showcase.css?v=224">
 <script src="error-report.js?v=211"></script>
 <!-- Firebase JS SDK — loaded ONLY for Hold'em's real-time listeners
@@ -4040,7 +4040,7 @@ if('serviceWorker' in navigator){
 // warning). Bump APP_VERSION here + version.json's value together on every
 // deploy so open tabs get a dismissible "new version available" prompt
 // instead of running stale code silently or reloading without asking.
-const APP_VERSION = "2026-11-28.295"; // v228 install banner no longer covers the login Forgot password link
+const APP_VERSION = "2026-11-29.296"; // v228 install banner no longer covers the login Forgot password link
 let updateBannerShown = false;
 function showUpdateBanner(){
   if(updateBannerShown) return;
@@ -4063,11 +4063,15 @@ const CHANGELOG_SEEN_KEY = 'mlsynd_last_seen_version';
 function maybeShowChangelogBanner(data){
   if(!data || !data.version || !Array.isArray(data.changes) || data.changes.length === 0) return;
   if(currentUserRole === 'readonly') return; // guest sessions don't need version history
+  // Keyed on the note itself (date + text), not the app version: the version moves on every
+  // deploy, which made the same old note come back after each "Got it".
+  const sig = changelogSig(data);
   let lastSeen = null;
   try{ lastSeen = localStorage.getItem(CHANGELOG_SEEN_KEY); }catch(e){}
-  if(lastSeen === data.version) return;
+  if(lastSeen === sig || window.__clSeen === sig) return;
   renderChangelogBanner(data);
 }
+function changelogSig(data){ return String(data.date || '') + '|' + (data.changes || []).join('|'); }
 function renderChangelogBanner(data){
   const wrap = document.getElementById('changelogBanner');
   if(!wrap) return;
@@ -4080,7 +4084,8 @@ function renderChangelogBanner(data){
     </div>`;
   wrap.style.display = 'block';
   document.getElementById('changelogDismissBtn').addEventListener('click', () => {
-    try{ localStorage.setItem(CHANGELOG_SEEN_KEY, data.version); }catch(e){}
+    window.__clSeen = changelogSig(data);
+    try{ localStorage.setItem(CHANGELOG_SEEN_KEY, changelogSig(data)); }catch(e){}
     wrap.style.display = 'none';
     wrap.innerHTML = '';
   });
