@@ -77,7 +77,7 @@
     const priced = legs.filter(l => l.odds > 0), cur = st().groupSgm || null;
     const pick = (k) => (kept && kept[k] != null) ? kept[k] : (cur ? (k === 'price' ? cur.price : cur[k]) : '');
     const a = pick('a'), b = pick('b'), price = pick('price');
-    const opts = (sel) => '<option value="">Pick a leg</option>' + priced.map(l => `<option value="${esc(l.name)}"${l.name === sel ? ' selected' : ''}>${esc(l.name)}${l.pick && l.pick.sel ? ' · ' + esc(l.pick.sel) : ''} @${l.odds.toFixed(2)}</option>`).join('');
+    const opts = (sel) => '<option value="">Pick a leg</option>' + legs.map(l => l.odds > 0 ? `<option value="${esc(l.name)}"${l.name === sel ? ' selected' : ''}>${esc(l.name)}${l.pick && l.pick.sel ? ' · ' + esc(l.pick.sel) : ''} @${l.odds.toFixed(2)}</option>` : `<option value="" disabled>${esc(l.name)} · no price yet</option>`).join('');
     const on = cur && priced.some(l => l.name === cur.a) && priced.some(l => l.name === cur.b);
     return `<div class="awk-sgm"><div class="awk-sgm-h">Same game pair${on ? ' (on)' : ''}</div>
       <div class="awk-sgm-note">If Sportsbet priced two legs together as a Same Game Multi, pick them and type its price. The multi on Home then matches the ticket.</div>
