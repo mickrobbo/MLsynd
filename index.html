@@ -373,8 +373,8 @@
       <h2>Stakes</h2>
       <div class="hint">Used for every payout figure (what a bet pays, the $ won or lost when you mark a result) when a slip doesn't show the stake, and as the starting outlay each week.</div>
       <div class="pay-admin-grid">
-        <label>Each individual bet ($)<input type="number" id="adminStakeInd" step="0.01" min="0" inputmode="decimal"></label>
-        <label>Group multi ($)<input type="number" id="adminStakeGroup" step="0.01" min="0" inputmode="decimal"></label>
+        <label>Each individual bet ($)<input type="number" id="adminStakeInd" step="0.5" min="0" inputmode="decimal"></label>
+        <label>Group multi ($)<input type="number" id="adminStakeGroup" step="0.5" min="0" inputmode="decimal"></label>
       </div>
       <button type="button" id="adminStakesSaveBtn" class="small" style="margin-top:10px;">Save stakes</button>
       <div class="status-msg" id="adminStakesStatus"></div>
@@ -446,7 +446,7 @@
       <div data-tip-prize>
       <div class="adm-field-lbl">Prize pot ($), shown above the ladder</div>
       <div style="display:flex; gap:8px; align-items:center; margin-top:6px;">
-        <input type="number" id="adminPrizePotInput" step="0.01" min="0" placeholder="0" style="flex:1;">
+        <input type="number" id="adminPrizePotInput" step="1" min="0" placeholder="0" style="flex:1;">
         <button type="button" id="adminSavePrizePotBtn" class="small">Save</button>
       </div>
       <div class="status-msg" id="adminPrizePotStatus"></div>
@@ -464,7 +464,7 @@
       <div class="hint">A one-off entry fee for the comp, separate from Board dues. Every $2 paid earns 1 Casino XP.</div>
       <div style="display:flex; align-items:center; gap:8px; margin:10px 0;">
         <label style="font-size:12px; color:var(--muted); flex-shrink:0;">Default fee per person ($)</label>
-        <input type="number" id="adminTippingDuesDefaultFee" min="0" step="0.01" style="width:80px;" placeholder="TBD">
+        <input type="number" id="adminTippingDuesDefaultFee" min="0" step="1" style="width:80px;" placeholder="TBD">
         <button type="button" id="adminTippingDuesSaveDefaultBtn" class="small" style="flex-shrink:0;">Save</button>
       </div>
       <div class="hint" id="adminTippingDuesDefaultFeeStatus" style="margin-bottom:8px;"></div>
@@ -481,7 +481,7 @@
       <div style="display:flex; gap:8px; align-items:center; margin-top:10px;">
         <label style="flex:1; font-size:11px; color:var(--muted);">New season year<input type="number" id="adminNewSeasonYearInput" step="1" min="2020" style="width:100%; margin-top:4px;"></label>
         <label style="flex:1; font-size:11px; color:var(--muted);">New first round<input type="number" id="adminNewSeasonFirstRoundInput" step="1" min="1" value="1" style="width:100%; margin-top:4px;"></label>
-        <label data-tip-prize style="flex:1; font-size:11px; color:var(--muted);">New prize pot ($)<input type="number" id="adminNewSeasonPrizePotInput" step="0.01" min="0" value="0" style="width:100%; margin-top:4px;"></label>
+        <label data-tip-prize style="flex:1; font-size:11px; color:var(--muted);">New prize pot ($)<input type="number" id="adminNewSeasonPrizePotInput" step="1" min="0" value="0" style="width:100%; margin-top:4px;"></label>
       </div>
       <button type="button" id="adminArchiveResetSeasonBtn" class="small danger" style="margin-top:10px;">Archive season &amp; start new one</button>
       <div class="status-msg" id="adminArchiveResetSeasonStatus"></div>
@@ -4040,7 +4040,7 @@ if('serviceWorker' in navigator){
 // warning). Bump APP_VERSION here + version.json's value together on every
 // deploy so open tabs get a dismissible "new version available" prompt
 // instead of running stale code silently or reloading without asking.
-const APP_VERSION = "2026-12-26.297"; // v228 install banner no longer covers the login Forgot password link
+const APP_VERSION = "2026-11-29.296"; // v228 install banner no longer covers the login Forgot password link
 let updateBannerShown = false;
 function showUpdateBanner(){
   if(updateBannerShown) return;
@@ -14816,7 +14816,6 @@ document.getElementById('homePodium').addEventListener('click', (e) => {
 // v176: Home's money cards carry their own classes now, so only flip pos/neg.
 // Home money cards: thousands separators, minus sign, whole dollars when
 // it's a round number ($3,802 rather than $3802.00).
-function r2(n){ return Math.round((Number(n) || 0) * 100) / 100; }
 function homeMoney(v, compact){
   const n = Number(v) || 0;
   const abs = Math.abs(n);
@@ -16333,14 +16332,14 @@ function render(state){
   const owedSorted = [...state.members].sort((a,b) => b.duesOwed - a.duesOwed);
   let owedHtml = '';
   owedSorted.forEach(m => {
-    const owed = r2(m.duesOwed);
-    const commitment = r2(m.duesCommitment);
+    const owed = Math.round(m.duesOwed);
+    const commitment = Math.round(m.duesCommitment);
     const paidPct = commitment > 0 ? Math.max(0, Math.min(100, ((commitment - owed) / commitment) * 100)) : 0;
     const barCls = owed <= 0 ? 'paid-full' : (paidPct > 0 ? 'paid-partial' : 'paid-none');
     owedHtml += `<div class="owed-row-full">
       <div class="owed-row">
         <span class="name">${escapeHtml(m.name)}</span>
-        <span class="amt ${owed>0?'due':''}">${owed <= 0 ? 'Paid' : 'Owes ' + homeMoney(owed)}</span>
+        <span class="amt ${owed>0?'due':''}">${owed <= 0 ? 'Paid' : 'Owes $' + owed.toLocaleString('en-AU')}</span>
       </div>
       <div class="dues-bar-track"><div class="dues-bar-fill ${barCls}" style="width:${paidPct}%;"></div></div>
     </div>`;
@@ -16360,8 +16359,8 @@ function render(state){
                         state.members.find(m => m.name === currentUserName);
       if(myMember){
         myDuesPanel.style.display = '';
-        const myOwed = r2(myMember.duesOwed || 0);
-        document.getElementById('myDuesVal').textContent = homeMoney(myOwed);
+        const myOwed = Math.round(myMember.duesOwed || 0);
+        document.getElementById('myDuesVal').textContent = '$' + myOwed;
         document.getElementById('myDuesVal').style.color = myOwed > 0 ? 'var(--loss)' : 'var(--win)';
         { const l = document.querySelector('#myDuesPanel .cash-hero-lbl'); if(l) l.textContent = myOwed > 0 ? 'You owe' : 'All paid up'; }
         updateHomeOweChip(myOwed);
@@ -16484,14 +16483,14 @@ function renderMoneyFromCache(snapshot){
   const owedSorted = [...members].sort((a,b) => b.duesOwed - a.duesOwed);
   let owedHtml = '';
   owedSorted.forEach(m => {
-    const owed = r2(m.duesOwed);
-    const commitment = r2(m.duesCommitment);
+    const owed = Math.round(m.duesOwed);
+    const commitment = Math.round(m.duesCommitment);
     const paidPct = commitment > 0 ? Math.max(0, Math.min(100, ((commitment - owed) / commitment) * 100)) : 0;
     const barCls = owed <= 0 ? 'paid-full' : (paidPct > 0 ? 'paid-partial' : 'paid-none');
     owedHtml += `<div class="owed-row-full">
       <div class="owed-row">
         <span class="name">${escapeHtml(m.name)}</span>
-        <span class="amt ${owed>0?'due':''}">${owed <= 0 ? 'Paid' : 'Owes ' + homeMoney(owed)}</span>
+        <span class="amt ${owed>0?'due':''}">${owed <= 0 ? 'Paid' : 'Owes $' + owed.toLocaleString('en-AU')}</span>
       </div>
       <div class="dues-bar-track"><div class="dues-bar-fill ${barCls}" style="width:${paidPct}%;"></div></div>
     </div>`;
@@ -16504,8 +16503,8 @@ function renderMoneyFromCache(snapshot){
       const myMember = members.find(m => m.linkedUid === currentUserUid) || members.find(m => m.name === currentUserName);
       if(myMember){
         myDuesPanel.style.display = '';
-        const myOwed = r2(myMember.duesOwed || 0);
-        document.getElementById('myDuesVal').textContent = homeMoney(myOwed);
+        const myOwed = Math.round(myMember.duesOwed || 0);
+        document.getElementById('myDuesVal').textContent = '$' + myOwed;
         document.getElementById('myDuesVal').style.color = myOwed > 0 ? 'var(--loss)' : 'var(--win)';
         { const l = document.querySelector('#myDuesPanel .cash-hero-lbl'); if(l) l.textContent = myOwed > 0 ? 'You owe' : 'All paid up'; }
         updateHomeOweChip(myOwed);
@@ -17498,7 +17497,7 @@ async function openPaySheet(){
   const modal = document.getElementById('payModal');
   const body = document.getElementById('payBody');
   const owedEl = document.getElementById('payOwed');
-  owedEl.innerHTML = payOwedNow > 0 ? `You owe <b>${homeMoney(payOwedNow)}</b>` : 'Pay into the syndicate account';
+  owedEl.innerHTML = payOwedNow > 0 ? `You owe <b>$${payOwedNow}</b>` : 'Pay into the syndicate account';
   modal.classList.add('open');
   body.innerHTML = '<div class="pay-empty">Loading banking details…</div>';
   let d;
@@ -17519,7 +17518,7 @@ async function openPaySheet(){
       ${d.name ? row('Account name', String(d.name), String(d.name)) : ''}
       ${row('BSB', bsb, bsb.replace(/\D/g, ''), true)}
       ${row('Account number', acct, acct, true)}
-      ${payOwedNow > 0 ? row('Amount', homeMoney(payOwedNow), String(payOwedNow)) : ''}
+      ${payOwedNow > 0 ? row('Amount', '$' + payOwedNow, String(payOwedNow)) : ''}
       ${ref ? row('Reference', ref, ref) : ''}
     </div>
     <div class="pay-note">Copy each one into your banking app.</div>`;
@@ -17605,7 +17604,7 @@ function updateHomeOweChip(owed){
   const chip = document.getElementById('homeOweChip');
   if(!chip) return;
   payOwedNow = owed > 0 ? owed : 0;
-  if(owed > 0){ chip.innerHTML = `<span class="owe-ico" aria-hidden="true">$</span><span class="owe-txt"><small>You owe</small><b>${homeMoney(owed)}</b></span><span class="home-owe-go">Settle up<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>`; chip.style.display = ''; }
+  if(owed > 0){ chip.innerHTML = `<span class="owe-ico" aria-hidden="true">$</span><span class="owe-txt"><small>You owe</small><b>$${owed}</b></span><span class="home-owe-go">Settle up<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>`; chip.style.display = ''; }
   else chip.style.display = 'none';
 }
 function navGoto(dest){
@@ -21444,7 +21443,7 @@ async function renderAdminTippingDues(){
       return `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid var(--line);">
         <span style="color:var(--chalk); font-size:13px;">${escapeHtml(d.name)}${owed <= 0 && commitment > 0 ? ' ✅' : ''}</span>
         <div style="display:flex; align-items:center; gap:6px;">
-          <span style="font-family:'Manrope',sans-serif; font-size:12px; color:var(--brass-light);">$<input type="number" class="adminTippingDuesOwedInput" data-uid="${uid}" value="${owed}" step="0.01" min="0" inputmode="decimal" style="width:84px; background:none; border:none; color:inherit; font:inherit;"> / $${commitment}</span>
+          <span style="font-family:'Manrope',sans-serif; font-size:12px; color:var(--brass-light);">$<input type="number" class="adminTippingDuesOwedInput" data-uid="${uid}" value="${owed}" step="1" style="width:60px; background:none; border:none; color:inherit; font:inherit;"> / $${commitment}</span>
           <button type="button" class="small danger" data-admin-tipping-dues-remove="${uid}" data-name="${escapeHtml(d.name)}">✕</button>
         </div>
       </div>`;
@@ -23698,9 +23697,7 @@ document.getElementById('adminResetSeasonBtn').addEventListener('click', async (
     });
     const newMembers = (currentState.members || []).map(m => ({
       ...m, legs: 0, wins: 0, losses: 0, voids: 0, indWin: 0, indLoss: 0, pl: 0,
-      oddsSum: 0, oddsCount: 0, prevRank: null,
-      // anything still unpaid from this season is brought forward onto the next one
-      duesCarry: r2(m.duesOwed || 0), duesCommitment: r2(840 + (m.duesOwed || 0)), duesOwed: r2(840 + (m.duesOwed || 0)),
+      oddsSum: 0, oddsCount: 0, prevRank: null, duesCommitment: 840, duesOwed: 840,
     }));
     const newGroup = { lottoOut: 0, lottoRet: 0, multiOut: 0, multiRet: 0, bonus: 0, sgmWin: 0 };
 
@@ -23753,35 +23750,30 @@ function renderAdminDues(){
     return;
   }
   area.innerHTML = members.map((m, idx) => {
-    const owed = r2(m.duesOwed || 0);
-    const commitment = r2(m.duesCommitment || 0);
-    const carry = r2(m.duesCarry || 0);
+    const owed = Math.round(m.duesOwed || 0);
+    const commitment = Math.round(m.duesCommitment || 0);
     return `<div class="dues-row" style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid var(--line);">
       <span style="color:var(--chalk); font-size:13px;">${escapeHtml(m.name)}</span>
       <div style="display:flex; align-items:center; gap:6px;">
         <button type="button" class="small adminDuesMinus" data-idx="${idx}" ${owed<=0?'disabled':''}>−</button>
-        <span style="font-family:'Manrope',sans-serif; font-size:12px; color:var(--brass-light);">$<input type="number" class="adminDuesOwedInput" data-idx="${idx}" value="${owed}" step="0.01" min="0" inputmode="decimal" style="width:84px; background:none; border:none; color:inherit; font:inherit;"> / $${commitment}</span>
+        <span style="font-family:'Manrope',sans-serif; font-size:12px; color:var(--brass-light);">$<input type="number" class="adminDuesOwedInput" data-idx="${idx}" value="${owed}" step="1" style="width:60px; background:none; border:none; color:inherit; font:inherit;"> / $${commitment}</span>
         <button type="button" class="small adminDuesPlus" data-idx="${idx}" ${owed>=commitment?'disabled':''}>+</button>
-      </div>
-      <div class="dues-carry" style="flex:1 0 100%; display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted);">
-        <label for="adminDuesCarry${idx}">Brought forward from last year</label>
-        <span>$<input type="number" id="adminDuesCarry${idx}" class="adminDuesCarryInput" data-idx="${idx}" value="${carry}" step="0.01" min="0" inputmode="decimal" style="width:84px;"></span>
       </div>
     </div>`;
   }).join('');
   const applyDuesChange = async (idx, newOwed) => {
     const next = [...currentState.members];
     const m = { ...next[idx] };
-    const before = r2(m.duesOwed || 0);
-    const commitment = r2(m.duesCommitment || 0);
-    m.duesOwed = r2(Math.max(0, Math.min(commitment, newOwed)));
-    const paid = r2(before - m.duesOwed);
+    const before = Math.round(m.duesOwed || 0);
+    const commitment = Math.round(m.duesCommitment || 0);
+    m.duesOwed = Math.max(0, Math.min(commitment, newOwed));
+    const paid = before - m.duesOwed;
     next[idx] = m;
     await saveMembersToFirebase(next);
     renderAdminDues();
     if(paid > 0 && m.linkedUid){
       const xp = Math.floor(paid / 2);
-      if(xp > 0) await awardXPToUidAdmin(m.linkedUid, xp, `Dues payment (${homeMoney(paid)})`);
+      if(xp > 0) await awardXPToUidAdmin(m.linkedUid, xp, `Dues payment ($${paid})`);
     }
   };
   area.querySelectorAll('.adminDuesOwedInput').forEach(inp => {
@@ -23791,27 +23783,10 @@ function renderAdminDues(){
       applyDuesChange(idx, isNaN(val) ? 0 : val);
     });
   });
-  // last year's unpaid balance: it counts towards what they owe and what they have to pay in total
-  area.querySelectorAll('.adminDuesCarryInput').forEach(inp => {
-    inp.addEventListener('change', async (e) => {
-      const idx = parseInt(e.target.dataset.idx, 10);
-      const next = [...currentState.members];
-      const m = { ...next[idx] };
-      const was = r2(m.duesCarry || 0), now = r2(Math.max(0, parseFloat(e.target.value) || 0));
-      const d = r2(now - was);
-      if(!d) return;
-      m.duesCarry = now;
-      m.duesCommitment = r2((m.duesCommitment || 0) + d);
-      m.duesOwed = r2(Math.max(0, (m.duesOwed || 0) + d));
-      next[idx] = m;
-      await saveMembersToFirebase(next);
-      renderAdminDues();
-    });
-  });
   area.querySelectorAll('.adminDuesMinus').forEach(btn => {
     btn.addEventListener('click', (e) => {
       const idx = parseInt(e.target.dataset.idx, 10);
-      const before = r2(currentState.members[idx].duesOwed || 0);
+      const before = Math.round(currentState.members[idx].duesOwed || 0);
       applyDuesChange(idx, before - ADMIN_DUES_STEP);
     });
   });
@@ -23823,8 +23798,8 @@ function renderAdminDues(){
       // proportionally for every possible correction adds real
       // complexity for a rare action.
       const idx = parseInt(e.target.dataset.idx, 10);
-      const before = r2(currentState.members[idx].duesOwed || 0);
-      const commitment = r2(currentState.members[idx].duesCommitment || 0);
+      const before = Math.round(currentState.members[idx].duesOwed || 0);
+      const commitment = Math.round(currentState.members[idx].duesCommitment || 0);
       applyDuesChange(idx, Math.min(commitment, before + ADMIN_DUES_STEP));
     });
   });
@@ -25446,6 +25421,6 @@ initAuthGate();
 <script src="casino-showcase.js?v=223"></script>
 <script src="pick-stats.js?v=216"></script>
 <script src="bet-facts.js?v=216"></script>
-<script src="admin-week.js?v=297"></script>
+<script src="admin-week.js?v=295"></script>
 </body>
 </html>

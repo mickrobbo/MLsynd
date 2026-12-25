@@ -704,17 +704,6 @@ test('EFL tipping: third comp loads with Matchweek wording and saves under /tipp
 }, { fns: { 'efl-fixtures': () => { const g = nrlGames(); g.games.forEach((x, i) => { x.id = 'e-' + (100 + i); x.roundname = 'Matchweek 1'; x.hteam = ['Leeds', 'Norwich'][i]; x.ateam = ['Hull', 'Derby'][i]; }); return g; } },
   db: (db) => { db.tipping = { config: { year: 2027 } }; db.tippingEfl = { config: { year: Number(new Date(Date.now() + 3 * 86400e3 + 11 * 3600e3).toISOString().slice(0, 4)) } }; } });
 
-test('Dues take cents and last year\'s unpaid balance is brought forward', async ({ page, db }) => {
-  await goAdmin(page, 'money');
-  const first = await page.evaluate(() => ({ owed: Number(currentState.members[0].duesOwed), com: Number(currentState.members[0].duesCommitment) }));
-  await page.fill('.adminDuesOwedInput[data-idx="0"]', String(first.owed - 0.45)); await page.dispatchEvent('.adminDuesOwedInput[data-idx="0"]', 'change'); await page.waitForTimeout(900);
-  assert.equal(db.state.members[0].duesOwed, Math.round((first.owed - 0.45) * 100) / 100);
-  await page.fill('.adminDuesCarryInput[data-idx="0"]', '50.25'); await page.dispatchEvent('.adminDuesCarryInput[data-idx="0"]', 'change'); await page.waitForTimeout(900);
-  assert.equal(db.state.members[0].duesCarry, 50.25);
-  assert.equal(db.state.members[0].duesCommitment, Math.round((first.com + 50.25) * 100) / 100);
-  assert.equal(db.state.members[0].duesOwed, Math.round((first.owed - 0.45 + 50.25) * 100) / 100);
-});
-
 (async () => {
   const srv = await serve();
   const port = srv.address().port;
