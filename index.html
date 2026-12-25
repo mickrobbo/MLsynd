@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://mlsynd-default-rtdb.firebaseio.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="dashboard.css?v=296">
+<link rel="stylesheet" href="dashboard.css?v=297">
 <link rel="stylesheet" href="casino-showcase.css?v=224">
 <script src="error-report.js?v=211"></script>
 <!-- Firebase JS SDK — loaded ONLY for Hold'em's real-time listeners
@@ -387,6 +387,16 @@
       </div>
       <button type="button" id="adminSeasonEndSaveBtn" class="small" style="margin-top:10px;">Save date</button>
       <div class="status-msg" id="adminSeasonEndStatus"></div>
+    </div>
+    <div class="panel" id="adminNextSeasonPanel">
+      <h2>Set up next season</h2>
+      <div class="hint">Saves this season's stats to lifetime, then zeroes every screen (P/L, wins, group money, saved weeks), removes all slips and clears this week's bets from Overview. Dues are left as they are.</div>
+      <div class="pay-admin-grid">
+        <label>Start date<input type="date" id="adminNextStartInput"></label>
+        <label>Last day<input type="date" id="adminNextEndInput"></label>
+      </div>
+      <button type="button" id="adminNextSeasonBtn" class="small danger" style="margin-top:10px;">Set up next season</button>
+      <div class="status-msg" id="adminNextSeasonStatus"></div>
     </div>
     <div class="panel">
       <h2>Running costs</h2>
@@ -4040,7 +4050,7 @@ if('serviceWorker' in navigator){
 // warning). Bump APP_VERSION here + version.json's value together on every
 // deploy so open tabs get a dismissible "new version available" prompt
 // instead of running stale code silently or reloading without asking.
-const APP_VERSION = "2026-11-29.296"; // v228 install banner no longer covers the login Forgot password link
+const APP_VERSION = "2026-12-26.297"; // v228 install banner no longer covers the login Forgot password link
 let updateBannerShown = false;
 function showUpdateBanner(){
   if(updateBannerShown) return;
@@ -17599,6 +17609,59 @@ document.getElementById('adminSeasonEndSaveBtn').addEventListener('click', async
     st.textContent = v ? `Saved. The bonus pot goes to the leader on ${new Date(v + 'T00:00:00Z').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}.` : 'Cleared. Using 31 December.';
     showToast('Season end date saved');
   }catch(e){ st.className = 'status-msg error'; st.textContent = 'Could not save, try again.'; }
+});
+document.getElementById('adminNextSeasonBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('adminNextSeasonBtn');
+  const st = document.getElementById('adminNextSeasonStatus');
+  const start = document.getElementById('adminNextStartInput').value, end = document.getElementById('adminNextEndInput').value;
+  const okDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+  if(!okDate(start) || !okDate(end)){ st.className = 'status-msg error'; st.textContent = 'Pick the start date and the last day first.'; return; }
+  if(end <= start){ st.className = 'status-msg error'; st.textContent = 'The last day has to be after the start date.'; return; }
+  if(!confirm('Set up the next season? This saves this season to lifetime stats, then zeroes all screens, deletes every slip and clears this week\'s bets. Dues stay as they are. It cannot be undone.')) return;
+  if(!confirm('Last check. Go ahead?')) return;
+  btn.disabled = true; st.className = 'status-msg'; st.textContent = 'Setting up…';
+  const put = (path, body) => authedWrite(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try{
+    const seasonArchive = Array.isArray(currentState.seasonArchive) ? [...currentState.seasonArchive] : [];
+    seasonArchive.push({
+      endedAt: Date.now(),
+      label: `Season ending ${new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}`,
+      members: (currentState.members || []).map(m => ({
+        name: m.name, legs: m.legs, wins: m.wins, losses: m.losses, voids: m.voids,
+        indWin: m.indWin, indLoss: m.indLoss, pl: m.pl, oddsSum: m.oddsSum, oddsCount: m.oddsCount,
+      })),
+    });
+    const newMembers = (currentState.members || []).map(m => ({ ...m, legs: 0, wins: 0, losses: 0, voids: 0, indWin: 0, indLoss: 0, pl: 0, oddsSum: 0, oddsCount: 0, prevRank: null }));
+    const newGroup = { lottoOut: 0, lottoRet: 0, multiOut: 0, multiRet: 0, bonus: 0, sgmWin: 0 };
+    const slips = Array.isArray(currentState.slips) ? currentState.slips : [];
+    await put('/state/seasonArchive.json', seasonArchive); // archive first, so a failure later never loses stats
+    await put('/state/members.json', newMembers);
+    await put('/state/group.json', newGroup);
+    await put('/state/history.json', []);
+    await authedWrite('/state/lastSnapshot.json', { method: 'DELETE' });
+    await put('/state/slips.json', []);
+    slips.forEach(sl => { if(sl && sl.imageId) authedFetch(`/slipImages/${encodeURIComponent(sl.imageId)}.json`, { method: 'DELETE' }).catch(() => {}); });
+    await put('/state/weeklyIndividualBets.json', []);
+    await put('/state/individualBetDraft.json', [{ name: '', outlay: String(indStakeSetting()), ret: '' }, { name: '', outlay: String(indStakeSetting()), ret: '' }]);
+    await put('/state/groupEntryDraft.json', {});
+    await put('/state/groupDraftClearedAt.json', Date.now());
+    await put('/state/weekLabelDraft.json', null);
+    await put('/state/groupMultiCleared.json', true);
+    await authedWrite('/state/groupSgm.json', { method: 'DELETE' });
+    await put('/state/seasonStartDate.json', start);
+    await put('/state/seasonEndDate.json', end);
+    Object.assign(currentState, { seasonArchive, members: newMembers, group: newGroup, history: [], lastSnapshot: null, slips: [], weeklyIndividualBets: [], individualBetDraft: [], groupEntryDraft: {}, weekLabelDraft: null, groupMultiCleared: true, seasonStartDate: start, seasonEndDate: end });
+    delete currentState.groupSgm;
+    adminIndDraftRows = [{ name: '', outlay: String(indStakeSetting()), ret: '' }, { name: '', outlay: String(indStakeSetting()), ret: '' }];
+    try{ adminGroupDraftDirty.clear(); groupDraftMirrorWrite(); }catch(e){}
+    try{ render(currentState); renderAdminSlips(); renderAdminHistory(); populateAdminFixWeekSelect(); renderAdminFixWeekEditor(''); renderAdminLastSavedWeekIndicator(); renderAdminFinIndRows(); renderAdminGroupEntry(); populateAdminWeekLabel(); const ei = document.getElementById('adminSeasonEndInput'); if(ei) ei.value = end; }catch(e){}
+    st.className = 'status-msg ok';
+    st.textContent = 'Next season is set up. Lifetime stats are kept; everything else starts fresh.';
+    showToast('Next season set up');
+  }catch(e){
+    st.className = 'status-msg error';
+    st.textContent = 'Stopped partway (' + (e.message || 'error') + '). Check Admin → Season history, then try again.';
+  }finally{ btn.disabled = false; }
 });
 function updateHomeOweChip(owed){
   const chip = document.getElementById('homeOweChip');

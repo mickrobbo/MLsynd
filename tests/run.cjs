@@ -704,6 +704,23 @@ test('EFL tipping: third comp loads with Matchweek wording and saves under /tipp
 }, { fns: { 'efl-fixtures': () => { const g = nrlGames(); g.games.forEach((x, i) => { x.id = 'e-' + (100 + i); x.roundname = 'Matchweek 1'; x.hteam = ['Leeds', 'Norwich'][i]; x.ateam = ['Hull', 'Derby'][i]; }); return g; } },
   db: (db) => { db.tipping = { config: { year: 2027 } }; db.tippingEfl = { config: { year: Number(new Date(Date.now() + 3 * 86400e3 + 11 * 3600e3).toISOString().slice(0, 4)) } }; } });
 
+test('Set up next season keeps lifetime stats, zeroes the screens and removes slips and bets', async ({ page, db }) => {
+  page.on('dialog', d => d.accept().catch(() => {}));
+  db.state.members[0].pl = 123; db.state.members[0].wins = 4; db.state.members[0].duesOwed = 400;
+  db.state.weeklyIndividualBets = [{ name: 'Zak', result: '', odds: 2 }];
+  await page.evaluate((st) => { currentState.members[0].pl = 123; currentState.members[0].wins = 4; currentState.members[0].duesOwed = 400; currentState.weeklyIndividualBets = st; }, db.state.weeklyIndividualBets);
+  await goAdmin(page, 'money');
+  await page.fill('#adminNextStartInput', '2027-01-04'); await page.fill('#adminNextEndInput', '2027-12-19');
+  await page.click('#adminNextSeasonBtn'); await page.waitForTimeout(2500);
+  assert.equal(db.state.members[0].pl, 0); assert.equal(db.state.members[0].wins, 0);
+  assert.equal(db.state.members[0].duesOwed, 400);
+  assert.equal(db.state.seasonArchive.slice(-1)[0].members[0].pl, 123);
+  assert.deepEqual(db.state.slips || [], []);
+  assert.deepEqual(db.state.weeklyIndividualBets || [], []);
+  assert.deepEqual(db.state.groupEntryDraft || {}, {});
+  assert.equal(db.state.seasonStartDate, '2027-01-04'); assert.equal(db.state.seasonEndDate, '2027-12-19');
+});
+
 (async () => {
   const srv = await serve();
   const port = srv.address().port;
