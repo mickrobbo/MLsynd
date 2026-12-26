@@ -727,6 +727,9 @@ test('Home countdowns show until their date, then disappear', async ({ page }) =
   assert.ok(txt && txt.includes('First betting weekend'), txt);
   assert.ok(!txt.includes('Casino reset'), txt);
   assert.ok(!txt.includes('Footy tipping'), txt);
+  await page.evaluate(() => { const d = (n) => { const x = new Date(Date.now() + n * 86400000); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }; currentState.countdowns = { betting: d(9), tipping: d(3), casino: d(6) }; renderHomeCountdowns(currentState); });
+  const order = await page.evaluate(() => [...document.querySelectorAll('#homeCountdowns .cd-t')].map(e => e.textContent));
+  assert.deepEqual(order, ['Footy tipping starts', 'Casino reset', 'First betting weekend']);
   await page.evaluate(() => { currentState.countdowns = { betting: '2000-01-01', tipping: '2000-01-01', casino: '2000-01-01' }; renderHomeCountdowns(currentState); });
   assert.equal(await page.evaluate(() => document.getElementById('homeCountdowns').style.display), 'none');
 }, { db: (db) => { const d = new Date(Date.now() + 5 * 86400000); const f = (x) => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); db.state.countdowns = { betting: f(d), tipping: '2000-01-01', casino: '2000-01-01' }; } });

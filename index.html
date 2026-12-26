@@ -4062,7 +4062,7 @@ if('serviceWorker' in navigator){
 // warning). Bump APP_VERSION here + version.json's value together on every
 // deploy so open tabs get a dismissible "new version available" prompt
 // instead of running stale code silently or reloading without asking.
-const APP_VERSION = "2026-12-26.298"; // v228 install banner no longer covers the login Forgot password link
+const APP_VERSION = "2026-12-26.299"; // v228 install banner no longer covers the login Forgot password link
 let updateBannerShown = false;
 function showUpdateBanner(){
   if(updateBannerShown) return;
@@ -17698,7 +17698,7 @@ function renderHomeCountdowns(state){
   const items = [['🏇', 'First betting weekend', cdParse(c.betting)], ['🏉', 'Footy tipping starts', c.tipping ? cdParse(c.tipping) : __cdAutoTip], ['🎰', 'Casino reset', cdParse(c.casino)]];
   clearInterval(__cdTimer);
   const draw = () => {
-    const now = Date.now(), live = items.filter(i => i[2] > now);
+    const now = Date.now(), live = items.filter(i => i[2] > now).sort((x, y) => x[2] - y[2]);
     if(!live.length){ el.style.display = 'none'; el.innerHTML = ''; clearInterval(__cdTimer); return; }
     el.innerHTML = '<div class="cd-card">' + live.map(i => `<div class="cd-row"><span class="cd-ico" aria-hidden="true">${i[0]}</span><span class="cd-t">${escapeHtml(i[1])}</span><b class="cd-v">${cdText(i[2] - now)}</b></div>`).join('') + '</div>';
     el.style.display = '';
