@@ -721,6 +721,16 @@ test('Set up next season keeps lifetime stats, zeroes the screens and removes sl
   assert.equal(db.state.seasonStartDate, '2027-01-04'); assert.equal(db.state.seasonEndDate, '2027-12-19');
 });
 
+test('Home countdowns show until their date, then disappear', async ({ page }) => {
+  await goHome(page); await page.waitForTimeout(1200);
+  const txt = await text(page, '#homeCountdowns');
+  assert.ok(txt && txt.includes('First betting weekend'), txt);
+  assert.ok(!txt.includes('Casino reset'), txt);
+  assert.ok(!txt.includes('Footy tipping'), txt);
+  await page.evaluate(() => { currentState.countdowns = { betting: '2000-01-01', tipping: '2000-01-01', casino: '2000-01-01' }; renderHomeCountdowns(currentState); });
+  assert.equal(await page.evaluate(() => document.getElementById('homeCountdowns').style.display), 'none');
+}, { db: (db) => { const d = new Date(Date.now() + 5 * 86400000); const f = (x) => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); db.state.countdowns = { betting: f(d), tipping: '2000-01-01', casino: '2000-01-01' }; } });
+
 (async () => {
   const srv = await serve();
   const port = srv.address().port;

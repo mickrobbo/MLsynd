@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://mlsynd-default-rtdb.firebaseio.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="dashboard.css?v=297">
+<link rel="stylesheet" href="dashboard.css?v=298">
 <link rel="stylesheet" href="casino-showcase.css?v=224">
 <script src="error-report.js?v=211"></script>
 <!-- Firebase JS SDK — loaded ONLY for Hold'em's real-time listeners
@@ -127,6 +127,7 @@
         <button type="button" class="home-link" id="weeklyReminderClearBtn">Hide until next week</button>
       </div>
     </details>
+    <div class="home-count" id="homeCountdowns" style="display:none;"></div>
     </div>
 
     <section class="home-sec home-group home-bets" aria-labelledby="homeBetsTitle">
@@ -387,6 +388,17 @@
       </div>
       <button type="button" id="adminSeasonEndSaveBtn" class="small" style="margin-top:10px;">Save date</button>
       <div class="status-msg" id="adminSeasonEndStatus"></div>
+    </div>
+    <div class="panel" id="adminCountdownPanel">
+      <h2>Home countdowns</h2>
+      <div class="hint">Each date shows as a countdown on Home and disappears when it passes. Leave one empty to hide it. Footy tipping uses the first AFL game if you leave it empty.</div>
+      <div class="pay-admin-grid">
+        <label>First betting weekend<input type="date" id="adminCdBetting"></label>
+        <label>Footy tipping starts<input type="date" id="adminCdTipping"></label>
+        <label>Casino reset<input type="date" id="adminCdCasino"></label>
+      </div>
+      <button type="button" id="adminCdSaveBtn" class="small" style="margin-top:10px;">Save countdowns</button>
+      <div class="status-msg" id="adminCdStatus"></div>
     </div>
     <div class="panel" id="adminNextSeasonPanel">
       <h2>Set up next season</h2>
@@ -4050,7 +4062,7 @@ if('serviceWorker' in navigator){
 // warning). Bump APP_VERSION here + version.json's value together on every
 // deploy so open tabs get a dismissible "new version available" prompt
 // instead of running stale code silently or reloading without asking.
-const APP_VERSION = "2026-12-26.297"; // v228 install banner no longer covers the login Forgot password link
+const APP_VERSION = "2026-12-26.298"; // v228 install banner no longer covers the login Forgot password link
 let updateBannerShown = false;
 function showUpdateBanner(){
   if(updateBannerShown) return;
@@ -14740,6 +14752,7 @@ document.getElementById('groupMultiArea').addEventListener('click', (e) => {
 
 // Podium, card meta and swipe dots on Home (v176).
 function renderHomeExtras(state){
+  try{ renderHomeCountdowns(state); }catch(e){}
   try{
     const meta = document.getElementById('homeSeasonMeta');
     const weeks = (state.history || []).length;
@@ -17649,6 +17662,7 @@ document.getElementById('adminNextSeasonBtn').addEventListener('click', async ()
     await put('/state/groupMultiCleared.json', true);
     await authedWrite('/state/groupSgm.json', { method: 'DELETE' });
     await put('/state/seasonStartDate.json', start);
+    const cds = { ...(currentState.countdowns || {}), betting: start }; await put('/state/countdowns.json', cds); currentState.countdowns = cds;
     await put('/state/seasonEndDate.json', end);
     Object.assign(currentState, { seasonArchive, members: newMembers, group: newGroup, history: [], lastSnapshot: null, slips: [], weeklyIndividualBets: [], individualBetDraft: [], groupEntryDraft: {}, weekLabelDraft: null, groupMultiCleared: true, seasonStartDate: start, seasonEndDate: end });
     delete currentState.groupSgm;
@@ -17662,6 +17676,50 @@ document.getElementById('adminNextSeasonBtn').addEventListener('click', async ()
     st.className = 'status-msg error';
     st.textContent = 'Stopped partway (' + (e.message || 'error') + '). Check Admin → Season history, then try again.';
   }finally{ btn.disabled = false; }
+});
+// ---- Home countdowns: first betting weekend, footy tipping, casino reset. Each hides itself once its date passes. ----
+let __cdTimer = null, __cdAutoTip;
+function cdParse(v){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : NaN; }
+function cdText(ms){
+  const mins = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+  return d >= 1 ? `${d}d ${h}h` : h >= 1 ? `${h}h ${m}m` : `${m}m`;
+}
+function renderHomeCountdowns(state){
+  const el = document.getElementById('homeCountdowns'); if(!el) return;
+  const c = (state && state.countdowns) || {};
+  if(!c.tipping && __cdAutoTip === undefined){
+    __cdAutoTip = NaN;
+    try{ fetchTippingFixtures('afl').then(games => {
+      const now = Date.now(); let first = NaN;
+      (games || []).forEach(g => { const k = gameKickoffMs(g); if(k > now && !(k >= first)) first = k; });
+      __cdAutoTip = first; renderHomeCountdowns(currentState);
+    }).catch(() => {}); }catch(e){}
+  }
+  const items = [['🏇', 'First betting weekend', cdParse(c.betting)], ['🏉', 'Footy tipping starts', c.tipping ? cdParse(c.tipping) : __cdAutoTip], ['🎰', 'Casino reset', cdParse(c.casino)]];
+  clearInterval(__cdTimer);
+  const draw = () => {
+    const now = Date.now(), live = items.filter(i => i[2] > now);
+    if(!live.length){ el.style.display = 'none'; el.innerHTML = ''; clearInterval(__cdTimer); return; }
+    el.innerHTML = '<div class="cd-card">' + live.map(i => `<div class="cd-row"><span class="cd-ico" aria-hidden="true">${i[0]}</span><span class="cd-t">${escapeHtml(i[1])}</span><b class="cd-v">${cdText(i[2] - now)}</b></div>`).join('') + '</div>';
+    el.style.display = '';
+  };
+  draw(); __cdTimer = setInterval(draw, 30000);
+}
+document.querySelector('.admin-submode-btn[data-submode="money"]')?.addEventListener('click', () => {
+  const c = (currentState && currentState.countdowns) || {};
+  [['adminCdBetting', 'betting'], ['adminCdTipping', 'tipping'], ['adminCdCasino', 'casino']].forEach(([id, k]) => { const i = document.getElementById(id); if(i) i.value = c[k] || ''; });
+});
+document.getElementById('adminCdSaveBtn').addEventListener('click', async () => {
+  const st = document.getElementById('adminCdStatus');
+  const v = (id) => document.getElementById(id).value;
+  const out = {}; [['adminCdBetting', 'betting'], ['adminCdTipping', 'tipping'], ['adminCdCasino', 'casino']].forEach(([id, k]) => { if(/^\d{4}-\d{2}-\d{2}$/.test(v(id))) out[k] = v(id); });
+  try{
+    const res = await authedFetch('/state/countdowns.json', Object.keys(out).length ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) } : { method: 'DELETE' });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    if(Object.keys(out).length) currentState.countdowns = out; else delete currentState.countdowns;
+    renderHomeCountdowns(currentState);
+    st.className = 'status-msg ok'; st.textContent = 'Saved. Home shows each countdown until its date.'; showToast('Countdowns saved');
+  }catch(e){ st.className = 'status-msg error'; st.textContent = 'Could not save, try again.'; }
 });
 function updateHomeOweChip(owed){
   const chip = document.getElementById('homeOweChip');
